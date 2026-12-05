@@ -112,11 +112,11 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .near{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:12px;box-shadow:var(--shadow)}
 .near .pin{width:38px;height:38px;border-radius:50%;background:var(--red-soft);color:var(--red);display:flex;align-items:center;justify-content:center;flex:none}
 .near .pin svg{width:21px;height:21px}
-.near .nx{min-width:0;flex:1;font-size:15px;line-height:1.3}
+.near .nx{min-width:0;flex:1;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
 .near .nx b{font-weight:700}
-.tools{display:grid;grid-template-columns:1fr auto;gap:8px;margin:12px 0}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:12px 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
-@media(max-width:720px){.grid{grid-template-columns:1fr}}
+@media(max-width:720px){.grid{grid-template-columns:minmax(0,1fr)}}
 .lbadge{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:34px;padding:0 8px;border-radius:9px;background:var(--red);color:#fff;font-weight:800;font-size:18px;flex:none;font-variant-numeric:tabular-nums}
 .lbadge.sm{min-width:32px;height:26px;font-size:14px;border-radius:7px}
 .e2pill{display:inline-block;background:var(--red-soft);color:var(--red);border:1px solid var(--red);font-weight:800;font-size:11.5px;border-radius:6px;padding:0 5px;letter-spacing:.3px}
@@ -130,19 +130,19 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .mapbtn svg{width:21px;height:21px}
 .sel{margin:10px 0 4px;padding:10px 12px;background:var(--surface2);border-radius:12px}
 .sel .selh{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px}
-.sel .selx{font-size:16px;line-height:1.35}
-.hr{display:grid;grid-template-columns:50px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.3}
+.sel .selx{font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.hr{display:grid;grid-template-columns:50px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.3}
 .hrs .hr:first-child{border-top:0}
 .hr .ht{display:flex;flex-direction:column;font-variant-numeric:tabular-nums;line-height:1.15}
 .hr .ht span{font-size:12px;color:var(--muted)}
-.hr .hx{min-width:0}
+.hr .hx{min-width:0;overflow-wrap:anywhere}
 .trip details{margin-top:4px;border-top:1px solid var(--line)}
 .trip summary{color:var(--muted);font-size:14px;padding:10px 0 2px;list-style:none;display:flex;align-items:center;gap:6px;min-height:40px}
 .trip summary::-webkit-details-marker{display:none}
 .trip summary:before{content:"▸";display:inline-block;transition:transform .15s}
 .trip details[open] summary:before{transform:rotate(90deg)}
 .tl{list-style:none;margin:6px 0 4px;padding:0 0 0 14px;border-left:2px solid var(--line);font-size:14px}
-.tl li{position:relative;padding:3px 0}
+.tl li{position:relative;padding:3px 0;overflow-wrap:anywhere}
 .tl li:before{content:"";position:absolute;left:-19px;top:10px;width:8px;height:8px;border-radius:50%;background:var(--line)}
 .tl li.m:before{background:var(--ok)} .tl li.e:before{background:var(--warn)} .tl li.past{opacity:.45}
 .tl li.div{color:var(--muted);font-size:13px;padding:6px 0}
@@ -163,7 +163,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .leaflet-popup-content{font-size:14px;line-height:1.35;margin:10px 12px}
 
 /* Haltestelle */
-.dep{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.dep{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .dep:first-child{border-top:0}
 .dep .dn{min-width:0;font-weight:600}
 .cds{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
@@ -351,7 +351,7 @@ label.fld input,label.fld select{margin-top:6px}
           <input type="url" id="sCustom" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="https://…workers.dev/?url={url}">
           <span>{url} wird durch die Adresse der Wiener Linien ersetzt.</span></label>
         <label class="fld">Steige pro Anfrage
-          <input type="number" id="sBatch" min="5" max="100" step="5" inputmode="numeric"></label>
+          <input type="number" id="sBatch" min="5" max="200" step="5" inputmode="numeric"></label>
         <div class="srow" style="margin-top:8px"><div class="sl"><b>Demo-Modus</b><span>Erfundene Züge zum Ausprobieren</span></div><input type="checkbox" class="sw" id="sDemo"></div>
         <div class="row" style="margin-top:8px">
           <button class="btn sec" id="btnReloadStatic">Haltestellen neu laden</button>
@@ -400,12 +400,14 @@ const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel'
 const STANDALONE = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
 const IN_APP = IS_IOS && !STANDALONE && !/Safari\//.test(UA);
 const MY_PROXY = 'https://itip.danielstadler600.workers.dev/?url={url}';
-const DEF = {proxy:'custom', custom:MY_PROXY, interval:60, batch:40, fast:true, lines:[], notify:false, notifyNear:false, notifyMin:10, sound:true, wake:false, theme:'', demo:false};
+const DEF = {proxy:'custom', custom:MY_PROXY, interval:60, batch:80, fast:true, lines:[], notify:false, notifyNear:false, notifyMin:10, sound:true, wake:false, theme:'', demo:false};
 const S = Object.assign({}, DEF, store.get('e2r_settings', {}));
 if(!S.custom) S.custom = MY_PROXY;
 if(!store.get('e2r_v3', false)){ S.proxy = 'custom'; S.custom = MY_PROXY; store.set('e2r_settings', S); store.set('e2r_v3', true); }
+if(!store.get('e2r_v4', false)){ if(+S.batch === 40) S.batch = 80; store.set('e2r_settings', S); store.set('e2r_v4', true); }
 let STATIC = null, STATIC_AT = 0;
 let SCAN = {deps:[], trips:[], chains:[], stopsQueried:0, at:0, allTrips:0};
+let limitHits = 0;
 let scanning = false, lastFull = 0, timer = null, workingProxy = store.get('e2r_proxy', null), rescanWhenVisible = false;
 let horizon = 30, lineFilter = new Set(), notified = store.get('e2r_notified2', {}), GEO = null;
 const openCards = new Set();
@@ -442,7 +444,13 @@ async function fetchVia(m, url, asText, ms){
     if(!r.ok) throw new Error('HTTP ' + r.status);
     const txt = await r.text();
     if(asText){ if(!/;/.test(txt.slice(0, 300))) throw new Error('keine CSV-Daten'); return txt; }
-    return JSON.parse(txt);
+    const j = JSON.parse(txt);
+    if(!j || !j.data){
+      // Die Wiener Linien antworten bei Überlastung mit "Abfragelimit erreicht!" (Code 316) statt mit Daten
+      const msg = j && j.message ? (j.message.value || 'Fehler ' + j.message.messageCode) : 'keine Daten';
+      const err = new Error(msg); err.limit = !!(j && j.message && j.message.messageCode === 316); throw err;
+    }
+    return j;
   } finally { clearTimeout(to); }
 }
 async function wlFetch(url, asText){
@@ -451,15 +459,19 @@ async function wlFetch(url, asText){
   if(S.proxy === 'auto' && workingProxy && modes.indexOf(workingProxy) >= 0) modes = [workingProxy].concat(modes.filter(m => m !== workingProxy));
   const errs = [];
   for(const m of modes){
-    try{
-      const out = await fetchVia(m, url, asText, asText ? 30000 : 20000);
-      if(workingProxy !== m){ workingProxy = m; store.set('e2r_proxy', m); log('Verbindung über: ' + m); }
-      return out;
-    }catch(e){
-      const msg = e && e.name === 'AbortError' ? 'Zeitüberschreitung' : (e && e.message) || String(e);
-      errs.push(m + ': ' + msg); log(m + ' fehlgeschlagen: ' + msg);
-      if(document.hidden) break;
+    for(let attempt = 0; attempt < 3; attempt++){
+      try{
+        const out = await fetchVia(m, url, asText, asText ? 30000 : 20000);
+        if(workingProxy !== m){ workingProxy = m; store.set('e2r_proxy', m); log('Verbindung über: ' + m); }
+        return out;
+      }catch(e){
+        const msg = e && e.name === 'AbortError' ? 'Zeitüberschreitung' : (e && e.message) || String(e);
+        if(e && e.limit && attempt < 2 && !document.hidden){ limitHits++; await new Promise(r => setTimeout(r, 1300 * (attempt + 1))); continue; }
+        errs.push(m + ': ' + msg); log(m + ' fehlgeschlagen: ' + msg);
+        break;
+      }
     }
+    if(document.hidden) break;
   }
   throw new Error(errs.join(' · ') || 'keine Verbindung');
 }
@@ -543,7 +555,7 @@ function finishStatic(){
 
 /* ================= Echtzeit-Scan ================= */
 function parseMonitors(json, into){
-  const mons = (json && json.data && json.data.monitors) || [];
+  const mons = (json && json.data && json.data.monitors) || [], now0 = Date.now();
   const tramNames = new Set(STATIC.lines.map(l => l.name));
   for(const m of mons){
     const props = (m.locationStop && m.locationStop.properties) || {};
@@ -558,7 +570,10 @@ function parseMonitors(json, into){
         const t = isFinite(tReal) ? tReal : (isFinite(tPlan) ? tPlan : Date.now() + (dt.countdown || 0) * 60000);
         const bf = (v.barrierFree !== undefined) ? v.barrierFree : L.barrierFree;
         const realtime = isFinite(tReal) && (v.realtimeSupported !== false) && (L.realtimeSupported !== false);
-        into.push({stopId: stopId, line: v.name || lname, towards: String(v.towards || L.towards || '').replace(/\s+/g, ' ').trim(),
+        // Weit in der Zukunft (über 55 min) und noch ohne eigene Prognose: Fahrzeug steht oft noch nicht fest,
+        // die Wiener Linien melden dann vorläufig "nicht barrierefrei". Zählt nur als schwacher Hinweis.
+        const weak = realtime && tReal === tPlan && tReal - now0 > 55 * 60000;
+        into.push({weak: weak, stopId: stopId, line: v.name || lname, towards: String(v.towards || L.towards || '').replace(/\s+/g, ' ').trim(),
           t: t, plan: tPlan, e2: realtime && bf === false, bfKnown: realtime && (bf === true || bf === false),
           realtime: realtime, countdown: dt.countdown});
       }
@@ -575,7 +590,7 @@ async function scan(opts){
     const doFast = S.fast && !opts.full && e2Lines.length > 0 && now - lastFull < 10 * 60000;
     if(doFast) lineSet = new Set(e2Lines.filter(l => !lineSet || lineSet.has(l)));
     const ids = STATIC.tramStopIds.filter(id => { if(!lineSet) return true; for(const ln of lineSet) if(STATIC.pos[ln] && STATIC.pos[ln][id]) return true; return false; });
-    const B = Math.max(5, Math.min(100, +S.batch || 40));
+    const B = Math.max(5, Math.min(200, +S.batch || 80));
     const batches = []; for(let i = 0; i < ids.length; i += B) batches.push(ids.slice(i, i + B));
     const total = batches.length, deps = []; let done = 0, fails = 0, lastErr = '';
     if(!SCAN.at) setStatus('suche E2… 0/' + total); prog(0.03);
@@ -588,7 +603,9 @@ async function scan(opts){
         done++; prog(done / total); if(!SCAN.at) setStatus('suche E2… ' + done + '/' + total);
       }
     };
-    await Promise.all([worker(), worker(), worker(), worker()]);
+    const hits0 = limitHits;
+    await Promise.all([worker(), worker(), worker()]);
+    if(limitHits > hits0) log('Abfragelimit der Wiener Linien ' + (limitHits - hits0) + '× erreicht, wiederholt');
     if(fails && fails === done){
       if(document.hidden){ rescanWhenVisible = true; return; }
       throw new Error('Keine Verbindung zu den Echtzeitdaten. ' + lastErr);
@@ -664,6 +681,7 @@ function build(deps){
       const rt = tr.pts.filter(p => p.bfKnown);
       tr.realtime = tr.pts.some(p => p.realtime);
       tr.e2n = rt.filter(p => p.e2).length;
+      tr.e2s = rt.filter(p => p.e2 && !p.weak).length;
       tr.e2 = tr.e2n > 0 && tr.e2n * 2 > rt.length;
       tr.towards = mode(tr.pts.map(p => p.towards));
       trips.push(tr);
@@ -728,14 +746,14 @@ function build(deps){
       if(rp){
         let t = end.t + 6 * 60000, prev = null; const tl = [];
         for(const id of rp.seq){ if(prev) t += ((seg[prev + '>' + id] || lineDef[tr.line] || 80) + 3) * 1000; tl.push({stopId: id, t: t, est: true}); prev = id; }
-        tr.next = {line: tr.line, towards: stName(rp.seq[rp.seq.length - 1]), tl: tl, e2n: 0, guessed: true, pattern: rp, pts: [{stopId: rp.seq[0], t: tl[0].t}]};
+        tr.next = {line: tr.line, towards: stName(rp.seq[rp.seq.length - 1]), tl: tl, e2n: 0, e2s: 0, guessed: true, pattern: rp, pts: [{stopId: rp.seq[0], t: tl[0].t}]};
       }
     }
   }
   let chains = e2.filter(t => !claimed.has(t)).map(head => {
     const parts = []; let c = head; while(c && parts.length < 4 && parts.indexOf(c) < 0){ parts.push(c); c = c.next; }
     const tl = []; parts.forEach((p, pi) => p.tl.forEach(x => tl.push({stopId: x.stopId, t: x.t, est: x.est, part: pi, towards: p.towards, guessed: !!p.guessed})));
-    return {line: head.line, towards: head.towards, parts: parts, tl: tl, e2n: parts.reduce((s, p) => s + p.e2n, 0)};
+    return {line: head.line, towards: head.towards, parts: parts, tl: tl, e2n: parts.reduce((s, p) => s + p.e2n, 0), e2s: parts.reduce((s, p) => s + (p.e2s || 0), 0)};
   }).filter(c => c.tl[c.tl.length - 1].t > now - 60000);
   // Bruchstücke: spätere Teilfahrten, die zur Hochrechnung eines anderen E2 passen, sind derselbe Zug -> anhängen
   chains.sort((a, b) => a.tl[0].t - b.tl[0].t);
@@ -755,14 +773,14 @@ function build(deps){
       if(best){
         const base = best.tl[bi].part;
         best.tl = best.tl.slice(0, bi).concat(F.tl.map(x => Object.assign({}, x, {part: base + x.part})));
-        best.e2n += F.e2n; best.parts = best.parts.concat(F.parts); F.dead = true; did = true;
+        best.e2n += F.e2n; best.e2s += F.e2s; best.parts = best.parts.concat(F.parts); F.dead = true; did = true;
       }
     }
     if(!did) break;
   }
   chains = chains.filter(c => !c.dead);
   chains.forEach(c => {
-    c.unsure = c.e2n < 2; c.active = c.tl[0].t <= now + 8 * 60000;
+    c.unsure = c.e2s < 2; c.active = c.tl[0].t <= now + 8 * 60000;
     c.id = c.line + '|' + c.tl[0].stopId + '|' + Math.round(c.tl[0].t / 60000);
   });
   const rank = {};
@@ -911,13 +929,13 @@ function renderList(){
       '<div class="sel"><div class="selh"><span>' + (horizon ? 'In ' + horizon + ' min · ' + hhmm(T) : 'Jetzt · ' + hhmm(now)) + (pSel.towards && pSel.towards !== curTw && pSel.mode !== 'turn' && pSel.mode !== 'end' ? ' · Ri. ' + esc(pSel.towards) : '') + '</span>' + badge(pSel) + '</div><div class="selx">' + posText(pSel, T) + '</div></div>' +
       '<div class="hrs">' + rows + '</div>' +
       '<details data-key="' + esc(ch.key) + '"' + (openCards.has(ch.key) ? ' open' : '') + '><summary>Alle Halte (' + ch.tl.length + ')' + (ch.tl[ch.tl.length - 1].part > 0 ? ' mit Rückfahrt' : '') + '</summary><ul class="tl">' + tl + '</ul></details>' +
-      (ch.unsure ? '<p class="small muted" style="margin:6px 0 0">Nur eine einzige Abfahrt ohne Rollstuhlsymbol – kann auch ein Fehler in den Daten sein.</p>' : '') +
+      (ch.unsure ? '<p class="small muted" style="margin:6px 0 0">Noch nicht bestätigt: erst in über 55 Minuten oder nur eine einzelne Abfahrt ohne Rollstuhlsymbol.</p>' : '') +
       '</article>';
   };
   const sec = (title, list, hint) => list.length ? '<div class="sech"><h2 style="margin:0">' + title + ' <span class="muted small">(' + list.length + ')</span></h2>' + (hint ? '<p class="small muted">' + hint + '</p>' : '') + '</div>' + list.map(card).join('') : '';
   el.innerHTML = (main.length ? main.map(card).join('') : '<div class="card empty" style="grid-column:1/-1"><b>Gerade kein E2 unterwegs</b>' + (later.length ? 'Unten stehen E2-Fahrten, die erst später beginnen.' : '') + '</div>') +
     sec('Starten später', later, 'Fahrten, die erst in mehr als 8 Minuten beginnen.') +
-    sec('Unsicher', unsure, 'Nur eine einzelne Abfahrt ohne Rollstuhlsymbol.');
+    sec('Noch nicht bestätigt', unsure, 'Weit in der Zukunft steht das Fahrzeug oft noch nicht fest. Dann fehlt das Rollstuhlsymbol vorläufig, auch wenn später kein E2 kommt.');
 }
 $('#lineFilter').onclick = e => { const b = e.target.closest('[data-l]'); if(!b) return; const l = b.dataset.l; if(lineFilter.has(l)) lineFilter.delete(l); else lineFilter.add(l); renderList(); renderMap(); };
 $('#tripList').onclick = e => { const b = e.target.closest('[data-map]'); if(!b) return; focusId = b.dataset.map; show('map'); };
@@ -1173,7 +1191,7 @@ function fillSettings(){
 async function saveSettings(what){
   const demoBefore = S.demo;
   S.proxy = $('#sProxy').value; S.custom = $('#sCustom').value.trim() || MY_PROXY; S.interval = +$('#sInterval').value; S.fast = $('#sFast').checked;
-  S.batch = Math.max(5, Math.min(100, +$('#sBatch').value || 40)); S.notify = $('#sNotify').checked; S.notifyNear = $('#sNotifyNear').checked;
+  S.batch = Math.max(5, Math.min(200, +$('#sBatch').value || 80)); S.notify = $('#sNotify').checked; S.notifyNear = $('#sNotifyNear').checked;
   S.notifyMin = Math.max(1, Math.min(60, +$('#sNotifyMin').value || 10)); S.sound = $('#sSound').checked; S.wake = $('#sWake').checked; S.theme = $('#sTheme').value; S.demo = $('#sDemo').checked;
   S.lines = Array.from($('#sLines').querySelectorAll('.chip.on')).map(b => b.dataset.l);
   store.set('e2r_settings', S); applyTheme(); schedule(); setWake(S.wake);
