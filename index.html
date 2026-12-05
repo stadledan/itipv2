@@ -170,6 +170,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
 .cd{display:inline-flex;align-items:center;gap:3px;background:var(--surface2);border-radius:8px;padding:4px 9px;font-weight:700;font-variant-numeric:tabular-nums;font-size:15px}
 .cd.e2{background:var(--red-soft);color:var(--red);outline:1.5px solid var(--red)}
 .cd.plan{opacity:.6}
+.cd.e2.weak{outline-style:dashed;background:none}
 .cd svg{width:14px;height:14px}
 .suggest{position:relative}
 .suggest ul{position:absolute;left:0;right:0;top:100%;z-index:500;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:4px 0 0;padding:4px;list-style:none;max-height:300px;overflow:auto;-webkit-overflow-scrolling:touch;box-shadow:0 8px 30px rgba(0,0,0,.22)}
@@ -555,7 +556,7 @@ function finishStatic(){
 
 /* ================= Echtzeit-Scan ================= */
 function parseMonitors(json, into){
-  const mons = (json && json.data && json.data.monitors) || [], now0 = Date.now();
+  const mons = (json && json.data && json.data.monitors) || [];
   const tramNames = new Set(STATIC.lines.map(l => l.name));
   for(const m of mons){
     const props = (m.locationStop && m.locationStop.properties) || {};
@@ -570,9 +571,10 @@ function parseMonitors(json, into){
         const t = isFinite(tReal) ? tReal : (isFinite(tPlan) ? tPlan : Date.now() + (dt.countdown || 0) * 60000);
         const bf = (v.barrierFree !== undefined) ? v.barrierFree : L.barrierFree;
         const realtime = isFinite(tReal) && (v.realtimeSupported !== false) && (L.realtimeSupported !== false);
-        // Weit in der Zukunft (über 55 min) und noch ohne eigene Prognose: Fahrzeug steht oft noch nicht fest,
-        // die Wiener Linien melden dann vorläufig "nicht barrierefrei". Zählt nur als schwacher Hinweis.
-        const weak = realtime && tReal === tPlan && tReal - now0 > 55 * 60000;
+        // Prognose exakt gleich Fahrplan = der Zug wird noch nicht live verfolgt. Bei Fahrten, die erst beginnen,
+        // steht das Fahrzeug dann oft noch nicht fest und die Wiener Linien melden vorläufig "nicht barrierefrei".
+        // Solche Abfahrten zählen nur als schwacher Hinweis auf einen E2.
+        const weak = realtime && tReal === tPlan;
         into.push({weak: weak, stopId: stopId, line: v.name || lname, towards: String(v.towards || L.towards || '').replace(/\s+/g, ' ').trim(),
           t: t, plan: tPlan, e2: realtime && bf === false, bfKnown: realtime && (bf === true || bf === false),
           realtime: realtime, countdown: dt.countdown});
@@ -929,13 +931,13 @@ function renderList(){
       '<div class="sel"><div class="selh"><span>' + (horizon ? 'In ' + horizon + ' min · ' + hhmm(T) : 'Jetzt · ' + hhmm(now)) + (pSel.towards && pSel.towards !== curTw && pSel.mode !== 'turn' && pSel.mode !== 'end' ? ' · Ri. ' + esc(pSel.towards) : '') + '</span>' + badge(pSel) + '</div><div class="selx">' + posText(pSel, T) + '</div></div>' +
       '<div class="hrs">' + rows + '</div>' +
       '<details data-key="' + esc(ch.key) + '"' + (openCards.has(ch.key) ? ' open' : '') + '><summary>Alle Halte (' + ch.tl.length + ')' + (ch.tl[ch.tl.length - 1].part > 0 ? ' mit Rückfahrt' : '') + '</summary><ul class="tl">' + tl + '</ul></details>' +
-      (ch.unsure ? '<p class="small muted" style="margin:6px 0 0">Noch nicht bestätigt: erst in über 55 Minuten oder nur eine einzelne Abfahrt ohne Rollstuhlsymbol.</p>' : '') +
+      (ch.unsure ? '<p class="small muted" style="margin:6px 0 0">Noch nicht bestätigt: Für diese Fahrt gibt es noch keine Live-Prognose.</p>' : '') +
       '</article>';
   };
   const sec = (title, list, hint) => list.length ? '<div class="sech"><h2 style="margin:0">' + title + ' <span class="muted small">(' + list.length + ')</span></h2>' + (hint ? '<p class="small muted">' + hint + '</p>' : '') + '</div>' + list.map(card).join('') : '';
   el.innerHTML = (main.length ? main.map(card).join('') : '<div class="card empty" style="grid-column:1/-1"><b>Gerade kein E2 unterwegs</b>' + (later.length ? 'Unten stehen E2-Fahrten, die erst später beginnen.' : '') + '</div>') +
     sec('Starten später', later, 'Fahrten, die erst in mehr als 8 Minuten beginnen.') +
-    sec('Noch nicht bestätigt', unsure, 'Weit in der Zukunft steht das Fahrzeug oft noch nicht fest. Dann fehlt das Rollstuhlsymbol vorläufig, auch wenn später kein E2 kommt.');
+    sec('Noch nicht bestätigt', unsure, 'Fahrten ohne Live-Prognose. Solange das Fahrzeug nicht feststeht, fehlt das Rollstuhlsymbol oft nur vorläufig.');
 }
 $('#lineFilter').onclick = e => { const b = e.target.closest('[data-l]'); if(!b) return; const l = b.dataset.l; if(lineFilter.has(l)) lineFilter.delete(l); else lineFilter.add(l); renderList(); renderMap(); };
 $('#tripList').onclick = e => { const b = e.target.closest('[data-map]'); if(!b) return; focusId = b.dataset.map; show('map'); };
@@ -1108,7 +1110,7 @@ async function openStop(diva, keep){
     if(onlyE2 && !arr.some(d => d.e2)) return '';
     const cds = arr.slice(0, 6).map(d => { const m = Math.max(0, d.countdown != null ? d.countdown : mins(d.t));
       if(!d.realtime) return '<span class="cd plan">' + m + '′ ?</span>';
-      return d.e2 ? '<span class="cd e2">' + m + '′ <span style="font-size:11px">E2</span></span>' : '<span class="cd">' + m + '′ ' + (d.bfKnown ? WHEEL : '') + '</span>'; }).join('');
+      return d.e2 ? '<span class="cd e2' + (d.weak ? ' weak' : '') + '">' + m + '′ <span style="font-size:11px">E2' + (d.weak ? '?' : '') + '</span></span>' : '<span class="cd">' + m + '′ ' + (d.bfKnown ? WHEEL : '') + '</span>'; }).join('');
     return '<div class="dep"><span class="lbadge sm">' + esc(ln) + '</span><span class="dn">' + esc(tw) + '</span><div class="cds">' + cds + '</div></div>';
   }).join('');
   const coming = arrivalsAt(diva, now - 30000, now + 65 * 60000);
@@ -1119,7 +1121,7 @@ async function openStop(diva, keep){
       '<div class="row" style="margin-bottom:4px;flex-wrap:nowrap"><h2 style="margin:0;flex:1;min-width:0">' + esc(st.name) + '</h2><button class="star ' + (isFav ? 'on' : '') + '" id="favBtn" aria-label="Favorit">' + (isFav ? '★' : '☆') + '</button></div>' +
       '<div class="small muted" style="margin-bottom:6px">Stand ' + hhmm(now) + (d < 1e8 ? ' · ' + fmtDist(d) + ' von dir' : '') + ' · <a href="#" id="stopRefresh">aktualisieren</a></div>' +
       (rows || '<p class="muted">' + (onlyE2 ? 'Gerade kein E2 in den Abfahrten.' : 'Keine Straßenbahn-Abfahrten.') + '</p>') +
-      '<p class="small muted" style="margin:10px 0 0">' + WHEEL.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"') + ' = barrierefrei (wie im iTip) · <span class="e2pill">E2</span> = Rollstuhlsymbol fehlt · ? = nur Fahrplan</p>' +
+      '<p class="small muted" style="margin:10px 0 0">' + WHEEL.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"') + ' = barrierefrei (wie im iTip) · <span class="e2pill">E2</span> = Rollstuhlsymbol fehlt · E2? = noch ohne Live-Prognose, unsicher · ? = nur Fahrplan</p>' +
     '</div>' +
     '<div class="card"><h2>E2 hier in der nächsten Stunde</h2>' + comingHtml + '</div>';
   $('#favBtn').onclick = () => { let f = favs(); f = isFav ? f.filter(x => x.diva !== diva) : f.concat([{diva: diva, name: st.name}]); store.set('e2r_favs', f); toast(isFav ? 'Favorit entfernt' : 'Als Favorit gespeichert'); openStop(diva, true); };
