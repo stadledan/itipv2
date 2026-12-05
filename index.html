@@ -575,7 +575,7 @@ function parseMonitors(json, into){
         // Wiener Linien melden vorläufig "nicht barrierefrei" (beobachtet: löst sich rund 50 min vor Abfahrt auf).
         // Solche Abfahrten zählen nur als schwacher Hinweis auf einen E2.
         const weak = realtime && tReal === tPlan && tReal - now0 > 50 * 60000;
-        into.push({weak: weak, stopId: stopId, line: v.name || lname, towards: String(v.towards || L.towards || '').replace(/\s+/g, ' ').trim(),
+        into.push({weak: weak, live: realtime && tReal !== tPlan, stopId: stopId, line: v.name || lname, towards: String(v.towards || L.towards || '').replace(/\s+/g, ' ').trim(),
           t: t, plan: tPlan, e2: realtime && bf === false, bfKnown: realtime && (bf === true || bf === false),
           realtime: realtime, countdown: dt.countdown});
       }
@@ -684,6 +684,7 @@ function build(deps){
       tr.realtime = tr.pts.some(p => p.realtime);
       tr.e2n = rt.filter(p => p.e2).length;
       tr.e2s = rt.filter(p => p.e2 && !p.weak).length;
+      tr.e2d = rt.filter(p => p.e2 && p.live).length;
       tr.e2 = tr.e2n > 0 && tr.e2n * 2 > rt.length;
       tr.towards = mode(tr.pts.map(p => p.towards));
       trips.push(tr);
@@ -748,14 +749,14 @@ function build(deps){
       if(rp){
         let t = end.t + 6 * 60000, prev = null; const tl = [];
         for(const id of rp.seq){ if(prev) t += ((seg[prev + '>' + id] || lineDef[tr.line] || 80) + 3) * 1000; tl.push({stopId: id, t: t, est: true}); prev = id; }
-        tr.next = {line: tr.line, towards: stName(rp.seq[rp.seq.length - 1]), tl: tl, e2n: 0, e2s: 0, guessed: true, pattern: rp, pts: [{stopId: rp.seq[0], t: tl[0].t}]};
+        tr.next = {line: tr.line, towards: stName(rp.seq[rp.seq.length - 1]), tl: tl, e2n: 0, e2s: 0, e2d: 0, guessed: true, pattern: rp, pts: [{stopId: rp.seq[0], t: tl[0].t}]};
       }
     }
   }
   let chains = e2.filter(t => !claimed.has(t)).map(head => {
     const parts = []; let c = head; while(c && parts.length < 4 && parts.indexOf(c) < 0){ parts.push(c); c = c.next; }
     const tl = []; parts.forEach((p, pi) => p.tl.forEach(x => tl.push({stopId: x.stopId, t: x.t, est: x.est, part: pi, towards: p.towards, guessed: !!p.guessed})));
-    return {line: head.line, towards: head.towards, parts: parts, tl: tl, e2n: parts.reduce((s, p) => s + p.e2n, 0), e2s: parts.reduce((s, p) => s + (p.e2s || 0), 0)};
+    return {line: head.line, towards: head.towards, parts: parts, tl: tl, e2n: parts.reduce((s, p) => s + p.e2n, 0), e2s: parts.reduce((s, p) => s + (p.e2s || 0), 0), e2d: parts.reduce((s, p) => s + (p.e2d || 0), 0)};
   }).filter(c => c.tl[c.tl.length - 1].t > now - 60000);
   // Bruchstücke: spätere Teilfahrten, die zur Hochrechnung eines anderen E2 passen, sind derselbe Zug -> anhängen
   chains.sort((a, b) => a.tl[0].t - b.tl[0].t);
@@ -775,19 +776,23 @@ function build(deps){
       if(best){
         const base = best.tl[bi].part;
         best.tl = best.tl.slice(0, bi).concat(F.tl.map(x => Object.assign({}, x, {part: base + x.part})));
-        best.e2n += F.e2n; best.e2s += F.e2s; best.parts = best.parts.concat(F.parts); F.dead = true; did = true;
+        best.e2n += F.e2n; best.e2s += F.e2s; best.e2d += F.e2d; best.parts = best.parts.concat(F.parts); F.dead = true; did = true;
       }
     }
     if(!did) break;
   }
   chains = chains.filter(c => !c.dead);
+  // Bestätigt ist ein E2 erst, wenn er live verfolgt wird (Prognose weicht vom Fahrplan ab). Auf Linien, auf denen
+  // so ein E2 gerade fährt, gelten auch die weiteren Fahrten ohne Rollstuhlsymbol als E2. Auf allen anderen Linien
+  // bleibt eine Fahrt ohne Live-Prognose "noch nicht bestätigt" (oft nur ein Platzhalter, bis das Fahrzeug feststeht).
+  const confirmed = new Set(chains.filter(c => c.e2d >= 2).map(c => c.line));
   chains.forEach(c => {
-    c.unsure = c.e2s < 2; c.active = c.tl[0].t <= now + 8 * 60000;
+    c.unsure = c.e2s < 2 || (c.e2d < 2 && !confirmed.has(c.line)); c.active = c.tl[0].t <= now + 8 * 60000;
     c.id = c.line + '|' + c.tl[0].stopId + '|' + Math.round(c.tl[0].t / 60000);
   });
   const rank = {};
   chains.forEach(c => { const k = c.line + '|' + c.towards + '|' + c.tl[c.tl.length - 1].stopId; rank[k] = (rank[k] || 0) + 1; c.key = k + '#' + rank[k]; });
-  return {deps: deps, trips: trips, chains: chains, allTrips: trips.filter(t => t.realtime && t.pts.length > 1).length};
+  return {deps: deps, trips: trips, chains: chains, confirmedLines: Array.from(confirmed), allTrips: trips.filter(t => t.realtime && t.pts.length > 1).length};
 }
 function stopName(id){ const s = STATIC.stops[id]; return s ? s.name : 'Steig ' + id; }
 function posAt(ch, T){
@@ -931,13 +936,13 @@ function renderList(){
       '<div class="sel"><div class="selh"><span>' + (horizon ? 'In ' + horizon + ' min · ' + hhmm(T) : 'Jetzt · ' + hhmm(now)) + (pSel.towards && pSel.towards !== curTw && pSel.mode !== 'turn' && pSel.mode !== 'end' ? ' · Ri. ' + esc(pSel.towards) : '') + '</span>' + badge(pSel) + '</div><div class="selx">' + posText(pSel, T) + '</div></div>' +
       '<div class="hrs">' + rows + '</div>' +
       '<details data-key="' + esc(ch.key) + '"' + (openCards.has(ch.key) ? ' open' : '') + '><summary>Alle Halte (' + ch.tl.length + ')' + (ch.tl[ch.tl.length - 1].part > 0 ? ' mit Rückfahrt' : '') + '</summary><ul class="tl">' + tl + '</ul></details>' +
-      (ch.unsure ? '<p class="small muted" style="margin:6px 0 0">Noch nicht bestätigt: Die Fahrt liegt über 50 Minuten in der Zukunft und hat noch keine Live-Prognose.</p>' : '') +
+      (ch.unsure ? '<p class="small muted" style="margin:6px 0 0">Noch nicht bestätigt: Für diese Fahrt gibt es noch keine Live-Prognose.</p>' : '') +
       '</article>';
   };
   const sec = (title, list, hint) => list.length ? '<div class="sech"><h2 style="margin:0">' + title + ' <span class="muted small">(' + list.length + ')</span></h2>' + (hint ? '<p class="small muted">' + hint + '</p>' : '') + '</div>' + list.map(card).join('') : '';
   el.innerHTML = (main.length ? main.map(card).join('') : '<div class="card empty" style="grid-column:1/-1"><b>Gerade kein E2 unterwegs</b>' + (later.length ? 'Unten stehen E2-Fahrten, die erst später beginnen.' : '') + '</div>') +
     sec('Starten später', later, 'Fahrten, die erst in mehr als 8 Minuten beginnen.') +
-    sec('Noch nicht bestätigt', unsure, 'Fahrten, die erst in über 50 Minuten kommen. So weit voraus steht das Fahrzeug oft noch nicht fest, dann fehlt das Rollstuhlsymbol nur vorläufig.');
+    sec('Noch nicht bestätigt', unsure, 'Fahrten ohne Live-Prognose auf Linien, auf denen sonst gerade kein E2 fährt, oder weit in der Zukunft. Oft steht das Fahrzeug noch nicht fest, dann fehlt das Rollstuhlsymbol nur vorläufig.');
 }
 $('#lineFilter').onclick = e => { const b = e.target.closest('[data-l]'); if(!b) return; const l = b.dataset.l; if(lineFilter.has(l)) lineFilter.delete(l); else lineFilter.add(l); renderList(); renderMap(); };
 $('#tripList').onclick = e => { const b = e.target.closest('[data-map]'); if(!b) return; focusId = b.dataset.map; show('map'); };
@@ -1104,13 +1109,14 @@ async function openStop(diva, keep){
   const groups = {};
   for(const d of deps){ if(d.t < now - 60000) continue; const k = d.line + '|' + d.towards; (groups[k] = groups[k] || []).push(d); }
   const keys = Object.keys(groups).sort(byLine);
-  const isFav = favs().some(f => f.diva === diva);
+  const isFav = favs().some(f => f.diva === diva), conf = SCAN.confirmedLines || [];
   const rows = keys.map(k => {
     const i = k.indexOf('|'), ln = k.slice(0, i), tw = k.slice(i + 1), arr = groups[k].sort((a, b) => a.t - b.t);
     if(onlyE2 && !arr.some(d => d.e2)) return '';
     const cds = arr.slice(0, 6).map(d => { const m = Math.max(0, d.countdown != null ? d.countdown : mins(d.t));
       if(!d.realtime) return '<span class="cd plan">' + m + '′ ?</span>';
-      return d.e2 ? '<span class="cd e2' + (d.weak ? ' weak' : '') + '">' + m + '′ <span style="font-size:11px">E2' + (d.weak ? '?' : '') + '</span></span>' : '<span class="cd">' + m + '′ ' + (d.bfKnown ? WHEEL : '') + '</span>'; }).join('');
+      const q = d.e2 && (d.weak || (!d.live && SCAN.at && conf.indexOf(d.line) < 0));
+      return d.e2 ? '<span class="cd e2' + (q ? ' weak' : '') + '">' + m + '′ <span style="font-size:11px">E2' + (q ? '?' : '') + '</span></span>' : '<span class="cd">' + m + '′ ' + (d.bfKnown ? WHEEL : '') + '</span>'; }).join('');
     return '<div class="dep"><span class="lbadge sm">' + esc(ln) + '</span><span class="dn">' + esc(tw) + '</span><div class="cds">' + cds + '</div></div>';
   }).join('');
   const coming = arrivalsAt(diva, now - 30000, now + 65 * 60000);
@@ -1121,7 +1127,7 @@ async function openStop(diva, keep){
       '<div class="row" style="margin-bottom:4px;flex-wrap:nowrap"><h2 style="margin:0;flex:1;min-width:0">' + esc(st.name) + '</h2><button class="star ' + (isFav ? 'on' : '') + '" id="favBtn" aria-label="Favorit">' + (isFav ? '★' : '☆') + '</button></div>' +
       '<div class="small muted" style="margin-bottom:6px">Stand ' + hhmm(now) + (d < 1e8 ? ' · ' + fmtDist(d) + ' von dir' : '') + ' · <a href="#" id="stopRefresh">aktualisieren</a></div>' +
       (rows || '<p class="muted">' + (onlyE2 ? 'Gerade kein E2 in den Abfahrten.' : 'Keine Straßenbahn-Abfahrten.') + '</p>') +
-      '<p class="small muted" style="margin:10px 0 0">' + WHEEL.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"') + ' = barrierefrei (wie im iTip) · <span class="e2pill">E2</span> = Rollstuhlsymbol fehlt · E2? = über 50 min voraus, noch unsicher · ? = nur Fahrplan</p>' +
+      '<p class="small muted" style="margin:10px 0 0">' + WHEEL.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"') + ' = barrierefrei (wie im iTip) · <span class="e2pill">E2</span> = Rollstuhlsymbol fehlt · E2? = noch nicht bestätigt · ? = nur Fahrplan</p>' +
     '</div>' +
     '<div class="card"><h2>E2 hier in der nächsten Stunde</h2>' + comingHtml + '</div>';
   $('#favBtn').onclick = () => { let f = favs(); f = isFav ? f.filter(x => x.diva !== diva) : f.concat([{diva: diva, name: st.name}]); store.set('e2r_favs', f); toast(isFav ? 'Favorit entfernt' : 'Als Favorit gespeichert'); openStop(diva, true); };
