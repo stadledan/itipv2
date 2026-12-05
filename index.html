@@ -926,7 +926,7 @@ function renderList(){
       '<li class="' + (x.est ? 'e' : 'm') + (x.t < now - 30000 ? ' past' : '') + '"><span class="tt">' + hhmm(x.t) + '</span>' + esc(stopName(x.stopId)) + '</li>').join('');
     const d = GEO ? distM(GEO, pNow) : 1e9;
     return '<article class="card trip">' +
-      '<div class="th"><span class="lbadge">' + esc(ch.line) + '</span><div class="tw"><b>→ ' + esc(curTw) + '</b><span class="small muted">E2 · ohne Rollstuhlsymbol' + (d < 1e8 ? ' · ' + fmtDist(d) + ' von dir' : '') + '</span></div>' +
+      '<div class="th"><span class="lbadge">' + esc(ch.line) + '</span><div class="tw"><b>→ ' + esc(curTw) + '</b><span class="small muted">' + (d < 1e8 ? 'E2 · ' + fmtDist(d) + ' von dir' : 'E2 · ohne Rollstuhlsymbol') + '</span></div>' +
       '<button class="mapbtn" data-map="' + esc(ch.id) + '" aria-label="Auf der Karte zeigen">' + MAPI + '</button></div>' +
       '<div class="sel"><div class="selh"><span>' + (horizon ? 'In ' + horizon + ' min · ' + hhmm(T) : 'Jetzt · ' + hhmm(now)) + (pSel.towards && pSel.towards !== curTw && pSel.mode !== 'turn' && pSel.mode !== 'end' ? ' · Ri. ' + esc(pSel.towards) : '') + '</span>' + badge(pSel) + '</div><div class="selx">' + posText(pSel, T) + '</div></div>' +
       '<div class="hrs">' + rows + '</div>' +
