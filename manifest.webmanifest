@@ -1,0 +1,17 @@
+{
+  "name": "E2-Radar Wien",
+  "short_name": "E2-Radar",
+  "description": "Zeigt live, wo in Wien alte E2-Straßenbahnen fahren und wo sie in 30, 40 und 50 Minuten sind.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#c8000d",
+  "theme_color": "#c8000d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
