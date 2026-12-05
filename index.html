@@ -26,32 +26,31 @@ function __showErr(msg){
 }
 window.addEventListener('error', function(e){
   if(e && e.target && e.target !== window && e.target.tagName){
-    if(e.target.tagName === 'SCRIPT' || e.target.tagName === 'LINK') __showErr('Datei nicht geladen: ' + (e.target.src || e.target.href));
+    if(e.target.tagName === 'SCRIPT' || e.target.tagName === 'LINK') window.__errs.push('Datei nicht geladen: ' + (e.target.src || e.target.href));
     return;
   }
   __showErr((e.message || 'Fehler') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : ''));
 }, true);
 window.addEventListener('unhandledrejection', function(e){ var r = e.reason; __showErr('Promise: ' + (r && (r.message || r))); });
 </script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 /* Aufbau: rote Kopfzeile oben (Status + Aktualisieren), Inhalt scrollt, feste Leiste unten wie in einer iPhone-App */
 :root{
   --bg:#f3f2ef; --surface:#ffffff; --surface2:#eeede9; --line:#dedcd6; --text:#1b1b1a; --muted:#6a6862;
   --red:#d6000f; --red-soft:#fde8e9; --ok:#1f7a45; --ok-soft:#e3f3e9; --warn:#9a5600; --warn-soft:#fff1dc;
-  --tabbg:rgba(255,255,255,.9); --hdr:#c8000d;
+  --tabbg:rgba(255,255,255,.95); --hdr:#c8000d;
   --shadow:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.05); --radius:16px;
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --bg:#111110; --surface:#1c1c1b; --surface2:#272725; --line:#353532; --text:#efeeea; --muted:#a3a19b;
   --red:#ff4652; --red-soft:#3a1517; --ok:#5fcf8c; --ok-soft:#15301f; --warn:#f0a642; --warn-soft:#352711;
-  --tabbg:rgba(24,24,23,.9); --hdr:#a8000b;
+  --tabbg:rgba(24,24,23,.95); --hdr:#a8000b;
   --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark;
 }}
 :root[data-theme="dark"]{
   --bg:#111110; --surface:#1c1c1b; --surface2:#272725; --line:#353532; --text:#efeeea; --muted:#a3a19b;
   --red:#ff4652; --red-soft:#3a1517; --ok:#5fcf8c; --ok-soft:#15301f; --warn:#f0a642; --warn-soft:#352711;
-  --tabbg:rgba(24,24,23,.9); --hdr:#a8000b;
+  --tabbg:rgba(24,24,23,.95); --hdr:#a8000b;
   --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -380,7 +379,6 @@ label.fld input,label.fld select{margin-top:6px}
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 "use strict";
 /* ================= Grundlagen ================= */
@@ -604,6 +602,7 @@ async function scan(opts){
     note(fails ? ('Nicht ganz vollständig: ' + fails + ' von ' + done + ' Abfragen haben nicht geklappt. Tipp oben auf Aktualisieren.') : (S.demo ? 'Demo-Modus: erfundene Züge auf zwei Beispiellinien. Unter „Mehr“ abschalten für echte Daten.' : ''), false);
     recordHist(); checkNotify(); renderAll();
     if(store.get('e2r_geoOk', false) && (!GEO || Date.now() - GEO.at > 90000)) locate(null, true);
+    if(!window.L && !S.demo) setTimeout(() => { ensureLeaflet().catch(() => {}); }, 1200);
   }catch(e){
     note('<b>Keine Daten bekommen.</b> ' + esc((e && e.message) || e) + '<br><button class="btn" onclick="rescan()">Nochmal versuchen</button><button class="btn sec" onclick="goSettings()">Verbindung prüfen</button>', true);
     log('Fehler: ' + ((e && e.message) || e));
@@ -817,7 +816,9 @@ function locate(cb, silent){
   if(!silent) toast('Suche deinen Standort…');
   navigator.geolocation.getCurrentPosition(p => {
     GEO = {lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, at: Date.now()};
-    store.set('e2r_geoOk', true); renderNearBox(); if($('#fSort').value === 'near') renderList(); if($('#nearList').innerHTML) renderNearList();
+    store.set('e2r_geoOk', true); $('#toast').classList.remove('on');
+    if($('#v-list').classList.contains('on')) renderList(); else renderNearBox();
+    if($('#nearList').innerHTML) renderNearList();
     if(cb) cb(GEO);
   }, e => {
     if(e && e.code === 1) store.set('e2r_geoOk', false);
@@ -838,7 +839,15 @@ function renderNearBox(){
   if(!GEO){ el.dataset.act = 'locate'; el.innerHTML = pin + '<span class="nx"><b>E2 in meiner Nähe</b><br><span class="muted small">Tippen, um deinen Standort zu verwenden</span></span>'; return; }
   if(!SCAN.at || !STATIC){ el.dataset.act = 'locate'; el.innerHTML = pin + '<span class="nx"><b>In deiner Nähe</b><br><span class="muted small">Suche läuft…</span></span>'; return; }
   const now = Date.now(); let best = null;
-  for(const ns of nearStations(8, 800)){ const a = arrivalsAt(ns.s.diva, now - 20000, now + 60 * 60000)[0]; if(a && (!best || a.x.t < best.a.x.t)) best = {ns: ns, a: a}; }
+  // der früheste E2, den man zu Fuß noch erwischt (sonst der früheste überhaupt)
+  let any = null;
+  for(const ns of nearStations(8, 800)){
+    const arr = arrivalsAt(ns.s.diva, now - 20000, now + 60 * 60000), walk = walkMin(ns.d) * 60000 - 45000;
+    if(arr[0] && (!any || arr[0].x.t < any.a.x.t)) any = {ns: ns, a: arr[0]};
+    const ok = arr.filter(x => x.x.t >= now + walk)[0];
+    if(ok && (!best || ok.x.t < best.a.x.t)) best = {ns: ns, a: ok};
+  }
+  if(!best) best = any;
   if(best){
     el.dataset.act = 'stop:' + best.ns.s.diva;
     el.innerHTML = pin + '<span class="nx"><b>In deiner Nähe: Linie ' + esc(best.a.ch.line) + ' → ' + esc(best.a.x.towards) + '</b><br>' + esc(best.ns.s.name) + ' · ' + fmtDist(best.ns.d) + ' (' + walkMin(best.ns.d) + ' min zu Fuß) · <b>' + (mins(best.a.x.t) <= 0 ? 'jetzt' : 'in ' + mins(best.a.x.t) + ' min') + '</b> ' + badge(best.a.x) + '</span>';
@@ -899,7 +908,7 @@ function renderList(){
     return '<article class="card trip">' +
       '<div class="th"><span class="lbadge">' + esc(ch.line) + '</span><div class="tw"><b>→ ' + esc(curTw) + '</b><span class="small muted">E2 · ohne Rollstuhlsymbol' + (d < 1e8 ? ' · ' + fmtDist(d) + ' von dir' : '') + '</span></div>' +
       '<button class="mapbtn" data-map="' + esc(ch.id) + '" aria-label="Auf der Karte zeigen">' + MAPI + '</button></div>' +
-      '<div class="sel"><div class="selh"><span>' + (horizon ? 'In ' + horizon + ' min · ' + hhmm(T) : 'Jetzt · ' + hhmm(now)) + '</span>' + badge(pSel) + '</div><div class="selx">' + posText(pSel, T) + '</div></div>' +
+      '<div class="sel"><div class="selh"><span>' + (horizon ? 'In ' + horizon + ' min · ' + hhmm(T) : 'Jetzt · ' + hhmm(now)) + (pSel.towards && pSel.towards !== curTw && pSel.mode !== 'turn' && pSel.mode !== 'end' ? ' · Ri. ' + esc(pSel.towards) : '') + '</span>' + badge(pSel) + '</div><div class="selx">' + posText(pSel, T) + '</div></div>' +
       '<div class="hrs">' + rows + '</div>' +
       '<details data-key="' + esc(ch.key) + '"' + (openCards.has(ch.key) ? ' open' : '') + '><summary>Alle Halte (' + ch.tl.length + ')' + (ch.tl[ch.tl.length - 1].part > 0 ? ' mit Rückfahrt' : '') + '</summary><ul class="tl">' + tl + '</ul></details>' +
       (ch.unsure ? '<p class="small muted" style="margin:6px 0 0">Nur eine einzige Abfahrt ohne Rollstuhlsymbol – kann auch ein Fehler in den Daten sein.</p>' : '') +
@@ -951,8 +960,25 @@ function sizeMap(){
   el.style.height = Math.max(300, window.innerHeight - top - tabs - 118) + 'px';
   if(map) map.invalidateSize();
 }
+let leafletP = null;
+function loadRes(tag, attrs){ return new Promise((res, rej) => { const el = document.createElement(tag); for(const k in attrs) el[k] = attrs[k]; el.onload = () => res(); el.onerror = () => { el.remove(); rej(new Error('nicht geladen')); }; document.head.appendChild(el); }); }
+function ensureLeaflet(){
+  if(window.L) return Promise.resolve();
+  if(leafletP) return leafletP;
+  const srcs = [
+    ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'],
+    ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'],
+    ['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css', 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js']];
+  leafletP = (async () => {
+    let last;
+    for(const s of srcs){ try{ await loadRes('link', {rel: 'stylesheet', href: s[0]}); await loadRes('script', {src: s[1]}); if(window.L) return; }catch(e){ last = e; } }
+    leafletP = null; throw last || new Error('Karte nicht geladen');
+  })();
+  return leafletP;
+}
 function initMap(){
   if(map || !window.L) return;
+  $('#map').innerHTML = '';
   map = L.map('map', {zoomControl: true, tap: false}).setView([48.2082, 16.3738], 12);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap · Wiener Linien'}).addTo(map);
   routeLayer = L.layerGroup().addTo(map); layer = L.layerGroup().addTo(map);
@@ -965,7 +991,11 @@ function showMe(){
 function renderMap(){
   const v = +$('#mapT').value; $('#mapTl').textContent = v ? '+' + v + ' min · ' + hhmm(Date.now() + v * 60000) : 'jetzt · ' + hhmm(Date.now());
   if(!$('#v-map').classList.contains('on')) return;
-  if(!window.L){ $('#map').innerHTML = '<div class="empty"><b>Karte nicht geladen</b>Die Karten-Bibliothek konnte nicht geladen werden. Prüf deine Internetverbindung und lade die Seite neu.</div>'; return; }
+  if(!window.L){
+    $('#map').innerHTML = '<div class="empty"><b>Karte lädt…</b></div>';
+    ensureLeaflet().then(renderMap).catch(() => { $('#map').innerHTML = '<div class="empty"><b>Karte nicht geladen</b>Prüf deine Internetverbindung.<br><button class="btn" style="margin-top:10px" id="mapRetry">Nochmal versuchen</button></div>'; $('#mapRetry').onclick = renderMap; });
+    return;
+  }
   initMap(); sizeMap(); setTimeout(sizeMap, 60);
   layer.clearLayers(); routeLayer.clearLayers(); showMe();
   if(!STATIC) return;
@@ -1000,7 +1030,7 @@ function renderMap(){
 }
 $('#mapT').oninput = () => { renderHzChips(); renderMap(); };
 $('#mapTrails').onchange = renderMap;
-$('#btnLocate').onclick = () => locate(g => { initMap(); if(map){ showMe(); map.setView([g.lat, g.lon], 15); } }, false);
+$('#btnLocate').onclick = () => locate(g => { ensureLeaflet().then(() => { initMap(); if(map){ showMe(); map.setView([g.lat, g.lon], 15); } }).catch(() => {}); }, false);
 window.addEventListener('resize', sizeMap);
 window.addEventListener('orientationchange', () => setTimeout(sizeMap, 300));
 
@@ -1037,7 +1067,7 @@ function renderNearList(){
       return '<button class="nearrow" data-d="' + esc(x.s.diva) + '"><span class="nn"><b>' + esc(x.s.name) + '</b><span class="small muted">' + (a ? '<span class="e2pill">E2</span> Linie ' + esc(a.ch.line) + ' ' + (mins(a.x.t) <= 0 ? 'jetzt' : 'in ' + mins(a.x.t) + ' min') + (a.x.est ? ' (geschätzt)' : '') : 'Linien ' + esc(x.s.lines.join(', ')) + ' · kein E2 in 60 min') + '</span></span><span class="nd">' + fmtDist(x.d) + '</span></button>'; }).join('')
       : '<p class="muted">Keine Straßenbahn-Haltestelle im Umkreis von 1,5 km.</p>') + '</div>';
 }
-$('#nearList').onclick = e => { if(e.target.closest('#nearClose')){ $('#nearList').innerHTML = ''; return; } const b = e.target.closest('[data-d]'); if(b) openStop(b.dataset.d); };
+$('#nearList').onclick = e => { if(e.target.closest('#nearClose')){ $('#nearList').innerHTML = ''; return; } const b = e.target.closest('[data-d]'); if(b){ $('#nearList').innerHTML = ''; window.scrollTo(0, 0); openStop(b.dataset.d); } };
 async function openStop(diva, keep){
   if(!STATIC) return;
   curDiva = diva; $('#stopSug').hidden = true;
